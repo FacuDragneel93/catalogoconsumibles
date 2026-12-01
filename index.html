@@ -116,6 +116,18 @@ tr.it:hover td{background:var(--accent-soft)}
 .c-desc{min-width:220px}
 .c-spec,.c-box{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
 .c-box{text-align:right}
+thead th.qh{text-align:center}
+.c-qty{width:1%;white-space:nowrap}
+.qty{display:inline-flex;align-items:center;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);overflow:hidden}
+.qty:focus-within{border-color:var(--fg)}
+.qty .st{all:unset;cursor:pointer;width:28px;height:30px;display:grid;place-items:center;font-size:16px;font-weight:700;color:var(--muted)}
+.qty .st:hover{color:var(--fg);background:var(--chip)}
+.qty .st:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.qty input{width:44px;border:0;background:transparent;color:var(--fg);font:inherit;font-size:14px;font-weight:800;text-align:center;padding:0;-moz-appearance:textfield;appearance:textfield}
+.qty input::-webkit-outer-spin-button,.qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.qty input:focus{outline:none}
+.qty input::placeholder{color:var(--muted);font-weight:500}
+.qty.on{border-color:var(--red)}
 .c-color{white-space:nowrap}
 .sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px;box-shadow:0 0 0 1px var(--line)}
 .c-act{width:1%;white-space:nowrap;text-align:right}
@@ -227,6 +239,10 @@ dialog[open]{display:flex;flex-direction:column}
   .c-desc{order:3;flex:0 0 100%;min-width:0;font-size:13.5px;line-height:1.4}
   .c-spec,.c-color,.c-box{order:4;font-size:12px;font-weight:600;background:var(--chip);border-radius:999px;padding:2px 9px!important;background:var(--chip)!important}
   .c-spec::before,.c-box::before{content:attr(data-l) " ";color:var(--muted);font-weight:500}
+  .c-qty{order:5;width:auto;margin-left:auto}
+  .c-qty::before{content:"Cantidad";font-size:11.5px;font-weight:600;color:var(--muted);margin-right:8px}
+  .qty .st{width:34px;height:34px}
+  .qty input{font-size:16px}
   .code{font-size:15px}
   .add{padding:6px 12px 6px 10px}
   .qbar{left:12px;right:12px;max-width:none;transform:translateY(140%);gap:6px}
@@ -294,7 +310,7 @@ dialog[open]{display:flex;flex-direction:column}
   <div class="wrap foot">
     <div><span class="gtc" role="img" aria-label="GTC"></span><p>Consumibles para impresión.</p></div>
     <div><h5>GTC Argentina</h5><p>San Roque 3460, Ciudadela, Bs. As.</p><p class="sel">Tel. / WhatsApp 11-4477-1886</p><p class="sel">info@gtcribbon.com</p><p style="margin-top:6px"><a href="https://www.gtcribbon.com" target="_blank" rel="noopener">gtcribbon.com</a></p></div>
-    <div><h5>Información</h5><p>Rendimiento de tóners calculado al 5 % de cobertura de una hoja A4. «Caja» indica la cantidad de unidades por caja.</p></div>
+    <div><h5>Información</h5><p>Rendimiento de tóners calculado al 5 % de cobertura de una hoja A4. Indicá en «Cantidad» las unidades que necesitás de cada producto y envianos la consulta.</p></div>
   </div>
 </footer>
 
@@ -389,8 +405,10 @@ function rowHtml(it, terms){
     if(cl==="c-desc") return `<td class="c-desc">${hl(v,terms)}</td>`;
     if(cl==="c-color"){ const sw = SW[norm(v)]; return `<td class="c-color">${sw?`<span class="sw" style="background:${sw}"></span>`:""}${esc(v)}</td>`; }
     const l = LBL[c] ?? "";
+    if(cl==="c-box"){ const x = Q.find(x=>x.code===it.code), ce = esc(it.code);
+      return `<td class="c-qty"><div class="qty${x?" on":""}"><button class="st" data-step="-1" data-code="${ce}" aria-label="Restar uno de ${ce}">−</button><input type="number" min="0" inputmode="numeric" placeholder="0" value="${x?x.n:""}" data-qrow="${ce}" aria-label="Cantidad de ${ce}"><button class="st" data-step="1" data-code="${ce}" aria-label="Sumar uno de ${ce}">+</button></div></td>`; }
     return `<td class="${cl}"${l?` data-l="${l}"`:""}>${esc(fmtSpec(c,v))}</td>`;
-  }).join("")}<td class="c-act"><button class="add" data-add="${esc(it.code)}" aria-pressed="${inQ(it.code)}" aria-label="Agregar ${esc(it.code)} a la consulta">${plus(inQ(it.code))}</button></td></tr>`;
+  }).join("")}</tr>`;
 }
 
 /* "L3110" también encuentra "L 1110 / 3110": si el término mezcla letras y números, se prueba solo la parte numérica como número entero */
@@ -417,12 +435,12 @@ function render(){
       its.forEach(it => {
         if(it.g && it.g!==lastG){
           const extra = it.g==="Pantum" ? `<a href="https://facudragneel93.github.io/catalogopantum/" target="_blank" rel="noopener">Ver impresoras Pantum →</a>` : "";
-          body += `<tr class="g"><td colspan="${b.c.length+1}">${esc(it.g)}${extra}</td></tr>`; lastG = it.g;
+          body += `<tr class="g"><td colspan="${b.c.length}">${esc(it.g)}${extra}</td></tr>`; lastG = it.g;
         }
         body += rowHtml(it, terms);
       });
       return `<div class="blk">${b.t?`<h3>${esc(b.t)} <small>${its.length}</small></h3>`:""}
-        <div class="tbl"><table><thead><tr>${b.c.map(c=>`<th class="${colClass(c)==="c-box"?"num":""}" scope="col">${esc(c==="Caja"?"Cant. x caja":c)}</th>`).join("")}<th><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Consulta</span></th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+        <div class="tbl"><table><thead><tr>${b.c.map(c=>`<th class="${colClass(c)==="c-box"?"qh":""}" scope="col">${esc(c==="Caja"?"Cantidad":c)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div>`;
     }).join("");
     return `<section class="sec" id="sec-${s.id}" aria-label="${esc(s.n)}">${head}${NOTES[s.id]&&filtered?`<p class="note">${NOTES[s.id]}</p>`:""}${blocks}</section>`;
   }).join("");
@@ -471,14 +489,30 @@ document.addEventListener("click", async e => {
   else if(t.dataset.jump){ e.preventDefault(); if(state.sec!=="all"&&state.sec!==t.dataset.jump){ state.sec="all"; renderPills(); render(); } const el=$("#sec-"+t.dataset.jump); if(el) el.scrollIntoView({behavior:"smooth"}); }
   else if(t.dataset.copy){ if(await copy(t.dataset.copy)){ t.classList.add("ok"); toast(`Código ${t.dataset.copy} copiado`); setTimeout(()=>t.classList.remove("ok"),1200); } }
   else if(t.dataset.add){ const c=t.dataset.add; if(inQ(c)){ Q=Q.filter(x=>x.code!==c); } else { Q.push({code:c,n:1}); toast(`${c} agregado a la consulta`); }
-    document.querySelectorAll(`[data-add="${CSS.escape(c)}"]`).forEach(b=>{ b.setAttribute("aria-pressed", inQ(c)); b.innerHTML = plus(inQ(c)); }); updQ(); }
+    sync(c); updQ(); }
+  else if(t.dataset.step){ const c=t.dataset.code, d=+t.dataset.step, x=Q.find(x=>x.code===c), n=Math.max(0,(x?x.n:0)+d);
+    setQty(c, n); if(!x && n>0) toast(`${c} agregado a la consulta`); }
   else if(t.id==="qbtn"){ renderDlg(); dlg.showModal(); }
   else if("close" in t.dataset){ dlg.close(); }
-  else if(t.dataset.rm){ const c=t.dataset.rm; Q=Q.filter(x=>x.code!==c); updQ(); document.querySelectorAll(`[data-add="${CSS.escape(c)}"]`).forEach(b=>{ b.setAttribute("aria-pressed","false"); b.innerHTML=plus(false); }); renderDlg(); }
+  else if(t.dataset.rm){ const c=t.dataset.rm; Q=Q.filter(x=>x.code!==c); updQ(); sync(c); renderDlg(); }
   else if("copylist" in t.dataset){ if(await copy(qText())) toast("Lista copiada"); }
-  else if("clear" in t.dataset){ const codes=Q.map(x=>x.code); Q=[]; updQ(); codes.forEach(c=>document.querySelectorAll(`[data-add="${CSS.escape(c)}"]`).forEach(b=>{ b.setAttribute("aria-pressed","false"); b.innerHTML=plus(false); })); dlg.close(); }
+  else if("clear" in t.dataset){ const codes=Q.map(x=>x.code); Q=[]; updQ(); codes.forEach(sync); dlg.close(); }
 });
-dlg.addEventListener("input", e => { const c = e.target.dataset.qty; if(!c) return; const x = Q.find(x=>x.code===c); if(x){ x.n = Math.max(1, parseInt(e.target.value)||1); saveQ(); links(); } });
+/* Cantidad en la tabla: escribir una cantidad suma el ítem a la consulta; dejarla vacía o en 0 lo quita */
+function sync(c){
+  const x = Q.find(x=>x.code===c), on = !!x;
+  document.querySelectorAll(`[data-add="${CSS.escape(c)}"]`).forEach(b=>{ b.setAttribute("aria-pressed", on); b.innerHTML = plus(on); });
+  document.querySelectorAll(`input[data-qrow="${CSS.escape(c)}"]`).forEach(i=>{ if(document.activeElement!==i) i.value = on ? x.n : ""; i.parentElement.classList.toggle("on", on); });
+}
+function setQty(c, n){
+  const x = Q.find(x=>x.code===c);
+  if(n>0){ if(x) x.n = n; else Q.push({code:c, n}); } else if(x){ Q = Q.filter(y=>y.code!==c); }
+  sync(c); updQ();
+}
+document.addEventListener("input", e => { const c = e.target.dataset.qrow; if(!c) return; const v = e.target.value.trim(); setQty(c, v==="" ? 0 : Math.max(0, parseInt(v)||0)); });
+document.addEventListener("change", e => { const c = e.target.dataset.qrow; if(!c) return; const x = Q.find(x=>x.code===c); e.target.value = x ? x.n : ""; });
+document.addEventListener("focusout", e => { const c = e.target.dataset && e.target.dataset.qrow; if(c) sync(c); });
+dlg.addEventListener("input", e => { const c = e.target.dataset.qty; if(!c) return; const x = Q.find(x=>x.code===c); if(x){ x.n = Math.max(1, parseInt(e.target.value)||1); saveQ(); links(); sync(c); } });
 dlg.addEventListener("click", e => { if(e.target===dlg) dlg.close(); });
 const setBarH = () => document.documentElement.style.setProperty("--bar-h", $("#bar").offsetHeight + "px");
 addEventListener("resize", setBarH);
