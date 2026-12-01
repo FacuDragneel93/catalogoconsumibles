@@ -66,6 +66,18 @@ button{font:inherit;color:inherit}
 .count{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroller{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-inline:-4px;padding:2px 4px}
 .scroller::-webkit-scrollbar{display:none}
+/* Filas desplazables: flechas + rueda del mouse + arrastrar */
+.hs{position:relative;min-width:0}
+.hs .scroller{cursor:grab;scroll-behavior:smooth}
+.hs .scroller.drag{cursor:grabbing;scroll-behavior:auto;user-select:none}
+.hs .scroller.drag *{pointer-events:none}
+.hb{all:unset;cursor:pointer;position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:30px;height:30px;border-radius:50%;display:none;place-items:center;font-size:20px;font-weight:700;line-height:1;padding-bottom:2px;box-sizing:border-box;background:var(--fg);color:var(--bg);box-shadow:0 4px 12px -2px rgba(0,0,0,.35)}
+.hb.l{left:-2px}.hb.r{right:-2px}
+.hs.can-l .hb.l,.hs.can-r .hb.r{display:grid}
+.hs::before,.hs::after{content:"";position:absolute;top:0;bottom:0;width:56px;pointer-events:none;z-index:1;opacity:0;transition:opacity .15s}
+.hs::before{left:-4px;background:linear-gradient(90deg,var(--bg) 35%,transparent)}
+.hs::after{right:-4px;background:linear-gradient(270deg,var(--bg) 35%,transparent)}
+.hs.can-l::before,.hs.can-r::after{opacity:1}
 .pill{flex:none;border:1px solid var(--line);background:var(--surface);padding:6px 13px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;gap:7px;align-items:center}
 .pill i{font-style:normal;font-size:11px;font-weight:500;color:var(--muted)}
 .pill[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -283,8 +295,8 @@ dialog[open]{display:flex;flex-direction:column}
       </label>
       <span class="count" id="count" aria-live="polite"></span>
     </div>
-    <div class="scroller" id="secs" role="toolbar" aria-label="Líneas"></div>
-    <div class="scroller" id="brands" role="toolbar" aria-label="Marcas compatibles"></div>
+    <div class="hs"><button class="hb l" type="button" aria-label="Ver líneas anteriores" tabindex="-1">‹</button><div class="scroller" id="secs" role="toolbar" aria-label="Líneas"></div><button class="hb r" type="button" aria-label="Ver más líneas" tabindex="-1">›</button></div>
+    <div class="hs"><button class="hb l" type="button" aria-label="Ver marcas anteriores" tabindex="-1">‹</button><div class="scroller" id="brands" role="toolbar" aria-label="Marcas compatibles"></div><button class="hb r" type="button" aria-label="Ver más marcas" tabindex="-1">›</button></div>
   </div>
 </div>
 
@@ -517,6 +529,28 @@ dlg.addEventListener("click", e => { if(e.target===dlg) dlg.close(); });
 const setBarH = () => document.documentElement.style.setProperty("--bar-h", $("#bar").offsetHeight + "px");
 addEventListener("resize", setBarH);
 
+/* Filas de líneas y marcas: se pueden mover con flechas, rueda del mouse, arrastrando o con el dedo */
+document.querySelectorAll(".hs").forEach(hs => {
+  const sc = hs.querySelector(".scroller");
+  const upd = () => { hs.classList.toggle("can-l", sc.scrollLeft > 4); hs.classList.toggle("can-r", sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 4); };
+  sc.addEventListener("scroll", upd, {passive:true});
+  addEventListener("resize", upd);
+  new MutationObserver(upd).observe(sc, {childList:true});
+  hs.querySelector(".hb.l").addEventListener("click", () => sc.scrollBy({left: -sc.clientWidth * .7}));
+  hs.querySelector(".hb.r").addEventListener("click", () => sc.scrollBy({left: sc.clientWidth * .7}));
+  sc.addEventListener("wheel", e => {
+    if(sc.scrollWidth <= sc.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault(); sc.style.scrollBehavior = "auto"; sc.scrollLeft += e.deltaY; sc.style.scrollBehavior = "";
+  }, {passive:false});
+  let down = null, moved = false;
+  sc.addEventListener("pointerdown", e => { if(e.pointerType !== "mouse" || e.button !== 0) return; down = {x:e.clientX, l:sc.scrollLeft}; moved = false; });
+  addEventListener("pointermove", e => { if(!down) return; const dx = e.clientX - down.x;
+    if(!moved && Math.abs(dx) > 5){ moved = true; sc.classList.add("drag"); }
+    if(moved) sc.scrollLeft = down.l - dx; });
+  addEventListener("pointerup", () => { if(!down) return; down = null; if(moved) setTimeout(() => sc.classList.remove("drag"), 0); });
+  sc.addEventListener("click", e => { if(moved){ e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  upd();
+});
 renderPills(); render(); updQ(); setBarH();
 </script>
 </html>
